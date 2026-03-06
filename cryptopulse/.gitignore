@@ -1,0 +1,6 @@
+.env
+*.pyc
+__pycache__/
+INTERVIEW_PREP_REPORT.md
+*INTERVIEW*
+celerybeat-schedule
