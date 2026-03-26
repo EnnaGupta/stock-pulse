@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuthStore } from "../store/useAuthStore";
-import { useNavigate } from "react-router-dom";
 import "./Login.css";
 
 export default function Login() {
@@ -46,7 +46,7 @@ export default function Login() {
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
             </svg>
           </div>
-          <h1>StockPulse</h1>
+          <h1>StockLens</h1>
           <p>Real-time stock alerts at your fingertips</p>
         </div>
 
@@ -89,7 +89,9 @@ export default function Login() {
         </form>
 
         <div className="login-footer">
-          <p>Monitor stock markets in real-time</p>
+          <p>
+            Don't have an account? <Link to="/register" className="auth-link">Sign Up</Link>
+          </p>
         </div>
       </div>
     </div>

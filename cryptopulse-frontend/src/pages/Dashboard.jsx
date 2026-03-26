@@ -1,16 +1,62 @@
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import useWebSocket from "../hooks/useWebSocket";
 import { useAlertStore } from "../store/useAlertStore";
 import { useAuthStore } from "../store/useAuthStore";
+import Sidebar from "../components/Sidebar";
+import api from "../api/axios";
 import "./Dashboard.css";
 
 export default function Dashboard() {
+  const [watchlist, setWatchlist] = useState([]);
   const { connectionStatus } = useWebSocket();
   const livePrices = useAlertStore((state) => state.livePrices);
-  const alerts = useAlertStore((state) => state.alerts);
-  const clearAlerts = useAlertStore((state) => state.clearAlerts);
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    fetchWatchlist();
+  }, []);
+
+  const fetchWatchlist = async () => {
+    try {
+      const response = await api.get("/api/watchlist/");
+      setWatchlist(response.data || []);
+    } catch (err) {
+      console.error("Failed to fetch watchlist:", err);
+    }
+  };
+
+  const removeFromWatchlist = async (id) => {
+    try {
+      await api.delete(`/api/watchlist/${id}/`);
+      setWatchlist(watchlist.filter((item) => item.id !== id));
+    } catch (err) {
+      console.error("Failed to remove from watchlist:", err);
+    }
+  };
+
+  const toggleWatchlist = async (symbol) => {
+    const existing = watchlist.find((item) => item.symbol === symbol);
+    if (existing) {
+      await removeFromWatchlist(existing.id);
+    } else {
+      try {
+        const response = await api.post("/api/watchlist/", { symbol: symbol.toUpperCase() });
+        setWatchlist([...watchlist, response.data]);
+      } catch (err) {
+        console.error("Failed to add to watchlist:", err);
+      }
+    }
+  };
+
+  const isInWatchlist = (symbol) => {
+    return watchlist.some((item) => item.symbol === symbol);
+  };
+
+  const handleSelectWatchlistStock = (symbol) => {
+    navigate(`/predictions?symbol=${symbol}`);
+  };
 
   const handleLogout = () => {
     logout();
@@ -41,19 +87,32 @@ export default function Dashboard() {
     }
   };
 
-  // Get buy/sell recommendation based on price change
-  const getRecommendation = (change) => {
-    if (change >= 2) {
-      return { signal: "STRONG BUY", class: "signal-strong-buy", description: "Bullish momentum" };
-    } else if (change >= 0.5) {
-      return { signal: "BUY", class: "signal-buy", description: "Positive trend" };
-    } else if (change >= -0.5) {
-      return { signal: "HOLD", class: "signal-hold", description: "Stable" };
-    } else if (change >= -2) {
-      return { signal: "DIP BUY", class: "signal-dip", description: "Potential opportunity" };
-    } else {
-      return { signal: "WATCH", class: "signal-watch", description: "High volatility" };
+  // Get signal class for styling
+  const getSignalClass = (signal) => {
+    switch (signal) {
+      case "STRONG BUY":
+        return "signal-strong-buy";
+      case "BUY":
+        return "signal-buy";
+      case "HOLD":
+        return "signal-hold";
+      case "SELL":
+        return "signal-sell";
+      case "STRONG SELL":
+        return "signal-strong-sell";
+      default:
+        return "signal-hold";
     }
+  };
+
+  // Get RSI status
+  const getRsiStatus = (rsi) => {
+    if (!rsi) return { text: "N/A", class: "" };
+    if (rsi < 30) return { text: "Oversold", class: "rsi-oversold" };
+    if (rsi < 40) return { text: "Low", class: "rsi-low" };
+    if (rsi > 70) return { text: "Overbought", class: "rsi-overbought" };
+    if (rsi > 60) return { text: "High", class: "rsi-high" };
+    return { text: "Neutral", class: "rsi-neutral" };
   };
 
   const formatTime = (timestamp) => {
@@ -64,33 +123,33 @@ export default function Dashboard() {
   const pricesList = Object.values(livePrices).sort((a, b) => b.change - a.change);
 
   return (
-    <div className="dashboard-container">
-      <header className="dashboard-header">
-        <div className="header-left">
-          <div className="header-logo">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-            </svg>
+    <div className="dashboard-layout">
+      <Sidebar
+        watchlist={watchlist}
+        onSelectWatchlistStock={handleSelectWatchlistStock}
+      />
+      <div className="dashboard-container">
+        <header className="dashboard-header">
+          <div className="header-left">
+            <h1>Dashboard</h1>
+            <div className={`connection-status ${getStatusColor()}`}>
+              <span className="status-dot"></span>
+              <span className="status-text">{getStatusText()}</span>
+            </div>
           </div>
-          <h1>StockPulse</h1>
-        </div>
-        <div className="header-right">
-          <div className={`connection-status ${getStatusColor()}`}>
-            <span className="status-dot"></span>
-            <span className="status-text">{getStatusText()}</span>
+          <div className="header-right">
+            <button className="logout-button" onClick={handleLogout}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              Logout
+            </button>
           </div>
-          <button className="logout-button" onClick={handleLogout}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-            Logout
-          </button>
-        </div>
-      </header>
+        </header>
 
-      <main className="dashboard-main">
+        <main className="dashboard-main">
         {/* Live Prices Section */}
         <section className="live-prices-section">
           <div className="section-header">
@@ -119,7 +178,8 @@ export default function Dashboard() {
           ) : (
             <div className="prices-grid">
               {pricesList.map((stock) => {
-                const rec = getRecommendation(stock.change);
+                const signalClass = getSignalClass(stock.signal);
+                const rsiStatus = getRsiStatus(stock.rsi);
                 return (
                   <div key={stock.symbol} className="stock-card">
                     <div className="stock-header">
@@ -127,8 +187,19 @@ export default function Dashboard() {
                         <span className="stock-symbol">{stock.symbol}</span>
                         <span className="stock-name">{stock.name}</span>
                       </div>
-                      <div className={`recommendation ${rec.class}`}>
-                        {rec.signal}
+                      <div className="stock-actions">
+                        <button
+                          className={`watchlist-heart ${isInWatchlist(stock.symbol) ? "active" : ""}`}
+                          onClick={() => toggleWatchlist(stock.symbol)}
+                          title={isInWatchlist(stock.symbol) ? "Remove from watchlist" : "Add to watchlist"}
+                        >
+                          <svg viewBox="0 0 24 24" fill={isInWatchlist(stock.symbol) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                          </svg>
+                        </button>
+                        <div className={`recommendation ${signalClass}`}>
+                          {stock.signal || "HOLD"}
+                        </div>
                       </div>
                     </div>
                     <div className="stock-price">
@@ -146,10 +217,49 @@ export default function Dashboard() {
                         )}
                       </span>
                     </div>
-                    <div className="stock-footer">
-                      <span className="rec-description">{rec.description}</span>
-                      <span className="update-time">{formatTime(stock.updatedAt)}</span>
+
+                    {/* Technical Indicators */}
+                    <div className="stock-indicators">
+                      <div className="indicator">
+                        <span className="indicator-label">RSI</span>
+                        <span className={`indicator-value ${rsiStatus.class}`}>
+                          {stock.rsi ?? "—"}
+                        </span>
+                      </div>
+                      <div className="indicator">
+                        <span className="indicator-label">SMA20</span>
+                        <span className={`indicator-value ${stock.price > stock.sma_20 ? "positive" : "negative"}`}>
+                          ${stock.sma_20?.toLocaleString() ?? "—"}
+                        </span>
+                      </div>
+                      <div className="indicator">
+                        <span className="indicator-label">Vol</span>
+                        <span className={`indicator-value ${stock.volume_ratio > 1 ? "high-vol" : ""}`}>
+                          {stock.volume_ratio ? `${stock.volume_ratio}x` : "—"}
+                        </span>
+                      </div>
                     </div>
+
+                    {/* Analysis Factors */}
+                    {stock.analysis?.factors && (
+                      <div className="stock-analysis">
+                        {stock.analysis.factors.slice(0, 3).map((factor, idx) => (
+                          <span
+                            key={idx}
+                            className={`analysis-tag ${factor.bullish === true ? "bullish" : factor.bullish === false ? "bearish" : "neutral"}`}
+                          >
+                            {factor.indicator}: {factor.signal}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* <div className="stock-footer">
+                      <span className="rec-description">
+                        Score: {stock.analysis?.score ?? 0}
+                      </span>
+                      <span className="update-time">{formatTime(stock.updatedAt)}</span>
+                    </div> */}
                   </div>
                 );
               })}
@@ -157,74 +267,8 @@ export default function Dashboard() {
           )}
         </section>
 
-        {/* Alerts Section */}
-        <section className="alerts-section">
-          <div className="alerts-header">
-            <h2>Price Alerts</h2>
-            <div className="alerts-actions">
-              <span className="alerts-count">{alerts.length} alerts</span>
-              {alerts.length > 0 && (
-                <button className="clear-button" onClick={clearAlerts}>
-                  Clear All
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="alerts-container">
-            {alerts.length === 0 ? (
-              <div className="empty-alerts">
-                <p>No triggered alerts. Create price alerts to get notified.</p>
-              </div>
-            ) : (
-              <div className="alerts-list">
-                {alerts.map((alert, index) => (
-                  <div key={index} className={`alert-card alert-${alert.type || "info"}`}>
-                    <div className="alert-icon">
-                      {alert.type === "bullish" && (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-                          <polyline points="17 6 23 6 23 12" />
-                        </svg>
-                      )}
-                      {alert.type === "bearish" && (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="23 18 13.5 8.5 8.5 13.5 1 6" />
-                          <polyline points="17 18 23 18 23 12" />
-                        </svg>
-                      )}
-                      {(!alert.type || alert.type === "info") && (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <circle cx="12" cy="12" r="10" />
-                          <line x1="12" y1="16" x2="12" y2="12" />
-                          <line x1="12" y1="8" x2="12.01" y2="8" />
-                        </svg>
-                      )}
-                    </div>
-                    <div className="alert-content">
-                      <div className="alert-header-row">
-                        <span className="alert-title">{alert.symbol}</span>
-                        <span className="alert-time">{new Date().toLocaleTimeString()}</span>
-                      </div>
-                      <p className="alert-message">{alert.message}</p>
-                      {alert.price && (
-                        <div className="alert-price">
-                          <span className="price-value">${alert.price}</span>
-                          {alert.change !== undefined && (
-                            <span className={`price-change ${alert.change >= 0 ? "positive" : "negative"}`}>
-                              {alert.change >= 0 ? "+" : ""}{alert.change}%
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
       </main>
+      </div>
     </div>
   );
 }

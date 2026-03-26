@@ -172,4 +172,5 @@ CELERY_BROKER_URL = f"redis://{REDIS_HOST}:{REDIS_PORT}/0"
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3002",  # Your frontend
+    "http://localhost:5173",  # Vite default
 ]

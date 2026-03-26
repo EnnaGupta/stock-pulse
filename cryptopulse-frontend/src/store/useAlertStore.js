@@ -21,11 +21,15 @@ export const useAlertStore = create(
           },
         })),
 
-      // Add a personal alert (for triggered price alerts)
+      // Add a personal alert (for triggered price alerts) - deduplicates by alert_id
       addAlert: (alert) =>
-        set((state) => ({
-          alerts: [alert, ...state.alerts].slice(0, 50),
-        })),
+        set((state) => {
+          // Skip if alert with same alert_id already exists
+          if (alert.alert_id && state.alerts.some((a) => a.alert_id === alert.alert_id)) {
+            return state;
+          }
+          return { alerts: [alert, ...state.alerts].slice(0, 50) };
+        }),
 
       clearAlerts: () => set({ alerts: [] }),
       clearLivePrices: () => set({ livePrices: {} }),

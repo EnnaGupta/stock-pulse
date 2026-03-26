@@ -39,7 +39,7 @@ def broadcast_stock_prices():
     channel_layer = get_channel_layer()
 
     # Get prices for popular stocks
-    prices = get_stock_prices(POPULAR_STOCKS[:5])  # Top 5 stocks
+    prices = get_stock_prices(POPULAR_STOCKS)  # All popular stocks
 
     if not prices:
         return "No prices fetched"
@@ -59,7 +59,14 @@ def broadcast_stock_prices():
                     "price": data["price"],
                     "change": data["change_24h"],
                     "type": alert_type,
-                    "is_live_update": True
+                    "is_live_update": True,
+                    # Technical indicators
+                    "rsi": data.get("rsi"),
+                    "sma_20": data.get("sma_20"),
+                    "sma_50": data.get("sma_50"),
+                    "volume_ratio": data.get("volume_ratio"),
+                    "signal": data.get("signal"),
+                    "analysis": data.get("analysis"),
                 }
             }
         )
